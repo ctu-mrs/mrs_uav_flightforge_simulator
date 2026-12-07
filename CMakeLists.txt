@@ -139,8 +139,27 @@ target_link_libraries(MrsUavFlightforgeSimulator_Sensors
   yaml-cpp
 )
 
-ament_target_dependencies(MrsUavFlightforgeSimulator_Sensors
-  ${DEPENDENCIES}
+target_link_libraries(MrsUavFlightforgeSimulator_Sensors
+  rclcpp::rclcpp
+  rclcpp_components::component
+  Eigen3::Eigen
+  mrs_lib::mrs_lib
+  ${mrs_msgs_TARGETS}
+  mrs_uav_hw_api::mrs_uav_hw_api
+  mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
+  ${nav_msgs_TARGETS}
+  ${rosgraph_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${std_srvs_TARGETS}
+  ${diagnostic_msgs_TARGETS}
+  image_transport::image_transport
+  cv_bridge::cv_bridge
+  pcl_ros::pcl_ros_tf
+  pcl_conversions::pcl_conversions
+  ${geometry_msgs_TARGETS}
+  ${event_camera_msgs_TARGETS}
+  event_camera_codecs::codec
 )
 
 ## | ------------------------ FlightForge Simulator ----------------------- |
@@ -253,8 +272,27 @@ if(BUILD_TESTING)
     yaml-cpp
   )
 
-  ament_target_dependencies(test_sensors
-    ${DEPENDENCIES}
+  target_link_libraries(test_sensors
+    rclcpp::rclcpp
+    rclcpp_components::component
+    Eigen3::Eigen
+    mrs_lib::mrs_lib
+    ${mrs_msgs_TARGETS}
+    mrs_uav_hw_api::mrs_uav_hw_api
+    mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
+    ${nav_msgs_TARGETS}
+    ${rosgraph_msgs_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${std_msgs_TARGETS}
+    ${std_srvs_TARGETS}
+    ${diagnostic_msgs_TARGETS}
+    image_transport::image_transport
+    cv_bridge::cv_bridge
+    pcl_ros::pcl_ros_tf
+    pcl_conversions::pcl_conversions
+    ${geometry_msgs_TARGETS}
+    ${event_camera_msgs_TARGETS}
+    event_camera_codecs::codec
   )
 
   target_compile_definitions(test_sensors PRIVATE TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures")
