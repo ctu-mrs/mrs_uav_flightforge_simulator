@@ -526,7 +526,8 @@ event_camera_msgs::msg::EventPacket toEventPacket(const flightforge::CameraEvent
   const uint64_t base = uint64_t(ev.base_stamp * 1e9);
   uint64_t       anchor = base;
 
-  encoder.setBuffer(&pkt.events);
+  // uint8[] is a std::vector before ROS 2 Lyrical and a rosidl::Buffer (convertible to std::vector&) since
+  encoder.setBuffer(&static_cast<std::vector<uint8_t>&>(pkt.events));
   encoder.setSensorTime(anchor);
 
   const size_t n = std::min(ev.xyp.size(), ev.t_us.size());
