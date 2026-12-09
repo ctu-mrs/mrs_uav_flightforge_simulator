@@ -107,6 +107,29 @@ include_directories(
   ${mrs_uav_hw_api_INCLUDE_DIRS}
 )
 
+set(TARGET_DEPENDENCIES
+  rclcpp::rclcpp
+  rclcpp_components::component
+  Eigen3::Eigen
+  mrs_lib::mrs_lib
+  ${mrs_msgs_TARGETS}
+  mrs_uav_hw_api::mrs_uav_hw_api
+  mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
+  ${nav_msgs_TARGETS}
+  ${rosgraph_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${std_srvs_TARGETS}
+  ${diagnostic_msgs_TARGETS}
+  image_transport::image_transport
+  cv_bridge::cv_bridge
+  pcl_ros::pcl_ros_tf
+  pcl_conversions::pcl_conversions
+  ${geometry_msgs_TARGETS}
+  ${event_camera_msgs_TARGETS}
+  event_camera_codecs::codec
+)
+
 # Backwards compatibility fix for ROS2 Jazzy
 if(NOT TARGET pcl_conversions::pcl_conversions AND pcl_conversions_FOUND)
   add_library(pcl_conversions::pcl_conversions INTERFACE IMPORTED)
@@ -140,26 +163,7 @@ target_link_libraries(MrsUavFlightforgeSimulator_Sensors
 )
 
 target_link_libraries(MrsUavFlightforgeSimulator_Sensors
-  rclcpp::rclcpp
-  rclcpp_components::component
-  Eigen3::Eigen
-  mrs_lib::mrs_lib
-  ${mrs_msgs_TARGETS}
-  mrs_uav_hw_api::mrs_uav_hw_api
-  mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
-  ${nav_msgs_TARGETS}
-  ${rosgraph_msgs_TARGETS}
-  ${sensor_msgs_TARGETS}
-  ${std_msgs_TARGETS}
-  ${std_srvs_TARGETS}
-  ${diagnostic_msgs_TARGETS}
-  image_transport::image_transport
-  cv_bridge::cv_bridge
-  pcl_ros::pcl_ros_tf
-  pcl_conversions::pcl_conversions
-  ${geometry_msgs_TARGETS}
-  ${event_camera_msgs_TARGETS}
-  event_camera_codecs::codec
+  ${TARGET_DEPENDENCIES}
 )
 
 ## | ------------------------ FlightForge Simulator ----------------------- |
@@ -273,26 +277,7 @@ if(BUILD_TESTING)
   )
 
   target_link_libraries(test_sensors
-    rclcpp::rclcpp
-    rclcpp_components::component
-    Eigen3::Eigen
-    mrs_lib::mrs_lib
-    ${mrs_msgs_TARGETS}
-    mrs_uav_hw_api::mrs_uav_hw_api
-    mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
-    ${nav_msgs_TARGETS}
-    ${rosgraph_msgs_TARGETS}
-    ${sensor_msgs_TARGETS}
-    ${std_msgs_TARGETS}
-    ${std_srvs_TARGETS}
-    ${diagnostic_msgs_TARGETS}
-    image_transport::image_transport
-    cv_bridge::cv_bridge
-    pcl_ros::pcl_ros_tf
-    pcl_conversions::pcl_conversions
-    ${geometry_msgs_TARGETS}
-    ${event_camera_msgs_TARGETS}
-    event_camera_codecs::codec
+    ${TARGET_DEPENDENCIES}
   )
 
   target_compile_definitions(test_sensors PRIVATE TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures")
