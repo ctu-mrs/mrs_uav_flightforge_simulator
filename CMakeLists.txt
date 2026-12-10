@@ -55,6 +55,18 @@ set(DEPENDENCIES
   event_camera_codecs
 )
 
+set(LIBRARIES
+  MrsUavFlightforgeSimulator_FlightforgeConnector
+  MrsUavFlightforgeSimulator_Sensors
+  MrsUavFlightforgeSimulator_FlightforgeSimulator
+  MrsUavFlightforgeSimulator_HwApiPlugin
+)
+
+foreach(DEP IN LISTS DEPENDENCIES)
+  find_package(${DEP} REQUIRED)
+endforeach()
+
+# after find_package: the *_TARGETS variables are empty before it
 set(TARGETS
   rclcpp::rclcpp
   rclcpp_components::component
@@ -78,17 +90,6 @@ set(TARGETS
   # rosidl_default_generators
 )
 
-set(LIBRARIES
-  MrsUavFlightforgeSimulator_FlightforgeConnector
-  MrsUavFlightforgeSimulator_Sensors
-  MrsUavFlightforgeSimulator_FlightforgeSimulator
-  MrsUavFlightforgeSimulator_HwApiPlugin
-)
-
-foreach(DEP IN LISTS DEPENDENCIES)
-  find_package(${DEP} REQUIRED)
-endforeach()
-
 find_package(yaml-cpp REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
@@ -108,24 +109,7 @@ include_directories(
 )
 
 set(TARGET_DEPENDENCIES
-  rclcpp::rclcpp
-  rclcpp_components::component
-  Eigen3::Eigen
-  mrs_lib::mrs_lib
-  ${mrs_msgs_TARGETS}
-  mrs_uav_hw_api::mrs_uav_hw_api
-  mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
-  ${nav_msgs_TARGETS}
-  ${rosgraph_msgs_TARGETS}
-  ${sensor_msgs_TARGETS}
-  ${std_msgs_TARGETS}
-  ${std_srvs_TARGETS}
-  ${diagnostic_msgs_TARGETS}
-  image_transport::image_transport
-  cv_bridge::cv_bridge
-  pcl_ros::pcl_ros_tf
-  pcl_conversions::pcl_conversions
-  ${geometry_msgs_TARGETS}
+  ${TARGETS}
   ${event_camera_msgs_TARGETS}
   event_camera_codecs::codec
 )
