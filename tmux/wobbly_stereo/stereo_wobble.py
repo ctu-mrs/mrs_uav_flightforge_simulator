@@ -40,7 +40,7 @@ class StereoWobble(Node):
         self.uav_name        = self.declare_parameter('uav_name', 'uav1').value
         self.amplitude_z     = self.declare_parameter('amplitude_z', 0.02).value
         self.amplitude_pitch = math.radians(self.declare_parameter('amplitude_pitch', 1.0).value)
-        self.frequency       = self.declare_parameter('frequency', 0.5).value
+        self.frequency       = self.declare_parameter('frequency', 2.0).value
         self.rate            = self.declare_parameter('rate', 20.0).value
         self.camera_phase    = self.declare_parameter('camera_phase', math.pi).value
         self.pitch_phase     = self.declare_parameter('pitch_phase', 0.0).value

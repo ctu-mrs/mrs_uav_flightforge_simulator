@@ -78,14 +78,14 @@ mrs_uav_flightforge_simulator:
 
       rate: 30.0
 
-      width: 640 # [px]
-      height: 480 # [px]
+      width: 1280 # [px]
+      height: 800 # [px]
       fov: 90.0 # [deg]
 
       # Left camera configuration
       left:
         offset_x: 0.3 # [m]
-        offset_y: 0.3 # [m]
+        offset_y: 1.0 # [m]
         offset_z: 0.0 # [m]
 
         rotation_pitch: 0.0 # [deg]
