@@ -84,7 +84,8 @@ set(TARGETS
   image_transport::image_transport
   cv_bridge::cv_bridge
   pcl_ros::pcl_ros_tf
-  pcl_conversions::pcl_conversions
+  ${pcl_conversions_TARGETS}
+  ${pcl_conversions_LIBRARIES}
   ${geometry_msgs_TARGETS}
   # Backward::Backward
   # rosidl_default_generators
@@ -106,6 +107,7 @@ include_directories(
   ${mrs_lib_INCLUDE_DIRS}
   ${mrs_multirotor_simulator_INCLUDE_DIRS}
   ${mrs_uav_hw_api_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
 )
 
 set(TARGET_DEPENDENCIES
@@ -113,15 +115,6 @@ set(TARGET_DEPENDENCIES
   ${event_camera_msgs_TARGETS}
   event_camera_codecs::codec
 )
-
-# Backwards compatibility fix for ROS2 Jazzy
-if(NOT TARGET pcl_conversions::pcl_conversions AND pcl_conversions_FOUND)
-  add_library(pcl_conversions::pcl_conversions INTERFACE IMPORTED)
-  set_target_properties(pcl_conversions::pcl_conversions PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "${pcl_conversions_INCLUDE_DIRS}"
-    INTERFACE_LINK_LIBRARIES "${pcl_conversions_LIBRARIES}"
-  )
-endif()
 
 ## | --------------------- FlightForge connector --------------------- |
 
