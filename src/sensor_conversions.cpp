@@ -134,7 +134,7 @@ std::optional<cv::Mat> toClassIds(const flightforge::Image& image, int width, in
   if (image.compression != Compression::NONE) {
     rgba = cv::imdecode(image.data, cv::IMREAD_UNCHANGED);
   } else if ((image.format == PixelFormat::RGBA8 || image.format == PixelFormat::BGRA8) && int(image.width) == width &&
-             int(image.height) == height) {
+             int(image.height) == height && image.data.size() == size_t(width) * size_t(height) * 4) {
     rgba = cv::Mat(height, width, CV_8UC4, const_cast<uint8_t*>(image.data.data()));
   }
 
