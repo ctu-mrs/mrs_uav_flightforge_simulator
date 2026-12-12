@@ -1749,6 +1749,9 @@ void FlightforgeSimulator::registerCamera(size_t uav, CameraSensor s, const std:
     mrs_lib::PublisherHandlerOptions latched(node_);
     latched.qos = rclcpp::QoS(1).transient_local();
     s.ph_map    = mrs_lib::PublisherHandler<mrs_uav_flightforge_simulator::msg::InstanceMap>(latched, topic + "labels");
+    // the class id per pixel (FlightForge's alpha channel): mono8 ids and a colour view
+    s.ph_class       = it_->advertise(topic + "class/image_raw", 1);
+    s.ph_class_color = it_->advertise(topic + "class_color/image_raw", 1);
   }
 
   sendStaticTf(uav_names[uav], s.frame, s.params.mount, true);
@@ -2424,6 +2427,15 @@ void FlightforgeSimulator::fetchCamera(size_t uav, size_t i) {
   auto info   = s.info;
   info.header = header;
   s.ph_info.publish(info);
+
+  if (s.type == SensorType::INSTANCE_SEG_CAMERA) {
+    if (const auto ids = toClassIds(*frame, s.info.width, s.info.height)) {
+      s.ph_class.publish(toClassImage(*ids, header));
+      s.ph_class_color.publish(toClassColorImage(*ids, header));
+    } else {
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 10000, "%s: %s frame has no class channel", uav_names[uav].c_str(), s.name.c_str());
+    }
+  }
 
   if (s.type == SensorType::INSTANCE_SEG_CAMERA && !s.map_published) {
     if (const auto entries = connector->GetInstanceSegMap(s.id)) {

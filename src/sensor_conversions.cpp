@@ -1,6 +1,7 @@
 #include <mrs_uav_flightforge_simulator/sensor_conversions.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -113,6 +114,80 @@ sensor_msgs::msg::Image toInstanceImage(const cv::Mat& bgr, const std_msgs::msg:
     for (int col = 0; col < bgr.cols; col++) {
       const cv::Vec3b& px          = bgr.at<cv::Vec3b>(row, col);
       out[row * bgr.cols + col] = px[2] | (px[1] << 8) | (px[0] << 16);
+    }
+  }
+
+  return img;
+}
+
+std::optional<cv::Mat> toClassIds(const flightforge::Image& image, int width, int height) {
+
+  using flightforge::wire::Compression;
+  using flightforge::wire::PixelFormat;
+
+  if (image.data.empty() || width <= 0 || height <= 0) {
+    return std::nullopt;
+  }
+
+  cv::Mat rgba;  // 4 channels, the alpha last (the colour order does not matter: any non-zero channel is an instance)
+
+  if (image.compression != Compression::NONE) {
+    rgba = cv::imdecode(image.data, cv::IMREAD_UNCHANGED);
+  } else if ((image.format == PixelFormat::RGBA8 || image.format == PixelFormat::BGRA8) && int(image.width) == width &&
+             int(image.height) == height && image.data.size() == size_t(width) * size_t(height) * 4) {
+    rgba = cv::Mat(height, width, CV_8UC4, const_cast<uint8_t*>(image.data.data()));
+  }
+
+  if (rgba.empty() || rgba.channels() != 4 || rgba.depth() != CV_8U || rgba.cols != width || rgba.rows != height) {
+    return std::nullopt;
+  }
+
+  cv::Mat ids(height, width, CV_8UC1);
+
+  for (int row = 0; row < height; row++) {
+    const cv::Vec4b* in  = rgba.ptr<cv::Vec4b>(row);
+    uint8_t*         out = ids.ptr<uint8_t>(row);
+    for (int col = 0; col < width; col++) {
+      out[col] = (in[col][0] | in[col][1] | in[col][2]) ? in[col][3] : 0;
+    }
+  }
+
+  return ids;
+}
+
+sensor_msgs::msg::Image toClassImage(const cv::Mat& ids, const std_msgs::msg::Header& header) {
+
+  auto img = emptyImage(ids.cols, ids.rows, "mono8", 1, header);
+
+  for (int row = 0; row < ids.rows; row++) {
+    std::memcpy(&img.data[size_t(row) * img.step], ids.ptr(row), img.step);
+  }
+
+  return img;
+}
+
+sensor_msgs::msg::Image toClassColorImage(const cv::Mat& ids, const std_msgs::msg::Header& header) {
+
+  static const std::array<cv::Vec3b, 256> palette = []() {
+    std::array<cv::Vec3b, 256> p;
+    p[0] = cv::Vec3b(0, 0, 0);
+    for (uint32_t id = 1; id < 256; id++) {
+      const uint32_t h = id * 2654435761u;
+      p[id]            = cv::Vec3b(64 + (h & 0xBF), 64 + ((h >> 8) & 0xBF), 64 + ((h >> 16) & 0xBF));
+    }
+    return p;
+  }();
+
+  auto img = emptyImage(ids.cols, ids.rows, "bgr8", 3, header);
+
+  for (int row = 0; row < ids.rows; row++) {
+    const uint8_t* in  = ids.ptr<uint8_t>(row);
+    uint8_t*       out = &img.data[size_t(row) * img.step];
+    for (int col = 0; col < ids.cols; col++) {
+      const cv::Vec3b& c = palette[in[col]];
+      out[3 * col]       = c[0];
+      out[3 * col + 1]   = c[1];
+      out[3 * col + 2]   = c[2];
     }
   }
 

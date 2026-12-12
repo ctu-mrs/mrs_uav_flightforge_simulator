@@ -123,7 +123,8 @@ mrs_uav_flightforge_simulator:
       n_sensors: 0
       default: *camera_default
 
-    # 32SC1 instance ids, with the id -> actor map latched on .../labels
+    # 32SC1 instance ids, with the id -> actor map latched on .../labels; the class id per pixel (FlightForge's class
+    # tree, as the lidar's class_id) on .../class/image_raw (mono8, 0 = none) and .../class_color/image_raw (bgr8, for viewing)
     instance_seg:
       n_sensors: 0
       default: *camera_default

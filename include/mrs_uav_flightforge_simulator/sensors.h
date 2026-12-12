@@ -35,6 +35,7 @@ struct CameraSensor
   image_transport::Publisher                                                ph_image;
   mrs_lib::PublisherHandler<sensor_msgs::msg::CameraInfo>                   ph_info;
   mrs_lib::PublisherHandler<mrs_uav_flightforge_simulator::msg::InstanceMap> ph_map;
+  image_transport::Publisher                                                ph_class, ph_class_color;  // instance_seg: the class per pixel
   bool                                                                      map_published = false;
   sensor_msgs::msg::CameraInfo                                              info;
   std::shared_ptr<flightforge::RobotClient> connector;
