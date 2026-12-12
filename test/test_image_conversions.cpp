@@ -125,6 +125,57 @@ TEST(Images, InstanceIdSurvivesRgbaPng) {
   EXPECT_EQ(reinterpret_cast<const int32_t*>(toInstanceImage(*m, {}).data.data())[5], 0x563412);
 }
 
+TEST(Images, ClassFromRgbaPng) {
+  // the class in alpha where there is an instance; the cleared background (instance 0) is class 0 whatever its alpha
+  cv::Mat rgba(4, 4, CV_8UC4, cv::Scalar(0x56, 0x34, 0x12, 41));
+  rgba.at<cv::Vec4b>(1, 2) = cv::Vec4b(0, 0, 0, 255);
+  auto ids = toClassIds(encoded(".png", rgba), 4, 4);
+  ASSERT_TRUE(ids);
+  EXPECT_EQ(ids->type(), CV_8UC1);
+  EXPECT_EQ(ids->at<uint8_t>(0, 0), 41);
+  EXPECT_EQ(ids->at<uint8_t>(1, 2), 0);
+}
+
+TEST(Images, ClassFromRawRgbaAndBgra) {
+  for (const auto format : {PixelFormat::RGBA8, PixelFormat::BGRA8}) {
+    auto ids = toClassIds(raw(4, 2, format, {1, 0, 0, 12}), 4, 2);
+    ASSERT_TRUE(ids);
+    EXPECT_EQ(ids->at<uint8_t>(1, 3), 12);
+  }
+}
+
+TEST(Images, ClassNeedsAnAlphaChannel) {
+  EXPECT_FALSE(toClassIds(encoded(".jpg", solid(4, 4, {1, 2, 3})), 4, 4));  // JPEG: no alpha
+  EXPECT_FALSE(toClassIds(encoded(".png", solid(4, 4, {1, 2, 3})), 4, 4));  // RGB PNG
+  EXPECT_FALSE(toClassIds(raw(4, 2, PixelFormat::BGR8, {1, 2, 3}), 4, 2));
+  EXPECT_FALSE(toClassIds(flightforge::Image{}, 4, 2));
+}
+
+TEST(Images, ClassFrameNeedsExactSize) {
+  EXPECT_FALSE(toClassIds(raw(4, 2, PixelFormat::RGBA8, {1, 0, 0, 12}), 4, 3));
+  auto img = raw(4, 2, PixelFormat::RGBA8, {1, 0, 0, 12});
+  img.data.resize(img.data.size() - 4);  // a short buffer must not be read past its end
+  EXPECT_FALSE(toClassIds(img, 4, 2));
+}
+
+TEST(Images, ClassImages) {
+  cv::Mat ids(2, 3, CV_8UC1, cv::Scalar(41));
+  ids.at<uint8_t>(0, 1) = 0;
+  ids.at<uint8_t>(1, 2) = 11;
+  const auto mono = toClassImage(ids, {});
+  EXPECT_EQ(mono.encoding, "mono8");
+  EXPECT_EQ(mono.step, 3u);
+  EXPECT_EQ(mono.data[5], 11);
+  const auto color = toClassColorImage(ids, {});
+  EXPECT_EQ(color.encoding, "bgr8");
+  EXPECT_EQ(color.step, 3u * 3);
+  const auto px = [&](int i) { return std::vector<uint8_t>(color.data.begin() + 3 * i, color.data.begin() + 3 * i + 3); };
+  EXPECT_EQ(px(1), (std::vector<uint8_t>{0, 0, 0}));  // none: black
+  EXPECT_EQ(px(0), px(2));                            // one class, one colour
+  EXPECT_NE(px(0), px(5));
+  EXPECT_NE(px(0), (std::vector<uint8_t>{0, 0, 0}));
+}
+
 TEST(Images, DepthSizeChecked) {
   EXPECT_FALSE(toDepthImage(std::vector<uint16_t>(10), 4, 4, {}));
   auto d = toDepthImage(std::vector<uint16_t>(16, 1500), 4, 4, {});
