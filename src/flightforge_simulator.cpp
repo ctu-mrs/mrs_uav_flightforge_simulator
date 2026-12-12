@@ -183,7 +183,7 @@ private:
   int          lockstep_stride_      = 1;
   int          steps_since_lockstep_ = 0;
 
-  double       next_tick_wall_ = 0;
+  LockstepPacer lockstep_pacer_;
   double       main_timer_rtf_ = 0;
 
   std::atomic<bool> shutting_down_{false};
@@ -991,13 +991,13 @@ void FlightforgeSimulator::timerMain() {
 
   if (lockstep_) {
 
-    const double wall = wall_clock_->now().seconds();
+    // never faster than the RTF over a Step's cycle, and a slow Step is not caught up afterwards (LockstepPacer)
+    const int ticks_per_cycle = lockstep_stride_ * int(std::lround(_clock_rate_ / _simulation_rate_));
 
-    if (wall < next_tick_wall_) {
+    if (!lockstep_pacer_.tryTick(wall_clock_->now().seconds(), _clock_rate_, mrs_lib::get_mutexed(mutex_drs_params_, drs_params_).realtime_factor,
+                                 ticks_per_cycle)) {
       return;
     }
-
-    next_tick_wall_ = std::max(next_tick_wall_ + 1.0 / (_clock_rate_ * mrs_lib::get_mutexed(mutex_drs_params_, drs_params_).realtime_factor), wall - 0.1);
   }
 
   // | ------------------ make simulation step ------------------ |
@@ -2481,7 +2481,7 @@ void FlightforgeSimulator::onShutdown(void) {
 
 /* mainTimerPeriod() //{ */
 
-// lockstep polls faster and paces itself on next_tick_wall_, as a Step already spends the wall time
+// lockstep polls faster and paces itself (LockstepPacer), as a Step already spends the wall time
 double FlightforgeSimulator::mainTimerPeriod(double rtf) const {
   return 1.0 / (_clock_rate_ * rtf * (lockstep_ ? 4.0 : 1.0));
 }
@@ -2491,6 +2491,8 @@ double FlightforgeSimulator::mainTimerPeriod(double rtf) const {
 /* stepSimulator() //{ */
 
 void FlightforgeSimulator::stepSimulator(const rclcpp::Time& sim_time) {
+
+  const double started = wall_clock_->now().seconds();
 
   updateUnrealPoses(false);
 
@@ -2520,6 +2522,8 @@ void FlightforgeSimulator::stepSimulator(const rclcpp::Time& sim_time) {
   if (!fetches_.wait(15.0)) {
     RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 1000, "sensor fetches did not return within 15 s of a lockstep step");
   }
+
+  lockstep_pacer_.stepped(wall_clock_->now().seconds() - started);
 }
 
 //}
