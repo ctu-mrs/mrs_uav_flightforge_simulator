@@ -74,6 +74,7 @@
 #include <mrs_uav_flightforge_simulator/sensor_config.h>
 #include <mrs_uav_flightforge_simulator/sensor_conversions.h>
 #include <mrs_uav_flightforge_simulator/sensor_scheduler.h>
+#include <mrs_uav_flightforge_simulator/clock_map.h>
 #include <mrs_uav_flightforge_simulator/sensors.h>
 
 //}
@@ -182,7 +183,7 @@ private:
   int          lockstep_stride_      = 1;
   int          steps_since_lockstep_ = 0;
 
-  double       next_tick_wall_ = 0;
+  LockstepPacer lockstep_pacer_;
   double       main_timer_rtf_ = 0;
 
   std::atomic<bool> shutting_down_{false};
@@ -334,8 +335,12 @@ private:
   rclcpp::Time ueWorldTimeToSimtime(const double ue_world_time);
 
   std::mutex mutex_ue_world_offset_;
-  double     ue_world_offset_       = 0;  // ROS sim time minus UE world time
-  bool       ue_world_offset_valid_ = false;
+  ClockMap   ue_clock_;  // UE world time -> ROS sim time
+
+  bool ueClockValid() {
+    std::scoped_lock lock(mutex_ue_world_offset_);
+    return ue_clock_.valid();
+  }
 
   double                   flightforge_fps_ = 0;
   std::string              flightforge_world_level_name_enum_;
@@ -986,13 +991,13 @@ void FlightforgeSimulator::timerMain() {
 
   if (lockstep_) {
 
-    const double wall = wall_clock_->now().seconds();
+    // never faster than the RTF over a Step's cycle, and a slow Step is not caught up afterwards (LockstepPacer)
+    const int ticks_per_cycle = lockstep_stride_ * int(std::lround(_clock_rate_ / _simulation_rate_));
 
-    if (wall < next_tick_wall_) {
+    if (!lockstep_pacer_.tryTick(wall_clock_->now().seconds(), _clock_rate_, mrs_lib::get_mutexed(mutex_drs_params_, drs_params_).realtime_factor,
+                                 ticks_per_cycle)) {
       return;
     }
-
-    next_tick_wall_ = std::max(next_tick_wall_ + 1.0 / (_clock_rate_ * mrs_lib::get_mutexed(mutex_drs_params_, drs_params_).realtime_factor), wall - 0.1);
   }
 
   // | ------------------ make simulation step ------------------ |
@@ -1145,15 +1150,19 @@ void FlightforgeSimulator::timerStatus() {
                                            cbgrp_main_);
   }
 
-  // the sim's own clock drives Livox point counts and motion, so it must run at the ROS rate
-  if (!lockstep_ && std::abs(desired_rtf - flightforge_time_dilation_) > 0.01 * desired_rtf) {
+  // the sim's own clock drives Livox point counts and motion, so it must run at the ROS rate: the one this node reaches,
+  // when it falls clearly short of the desired one (the main timer cannot keep up)
+  const double dilation =
+      (!drs_params.paused && actual_rtf > 0.05 && actual_rtf < 0.9 * desired_rtf) ? actual_rtf : desired_rtf;
+
+  if (!lockstep_ && std::abs(dilation - flightforge_time_dilation_) > 0.01 * dilation) {
 
     std::scoped_lock lock(mutex_flightforge_);
 
-    if (const auto applied = ff_sim_->SetTimeDilation(desired_rtf)) {
+    if (const auto applied = ff_sim_->SetTimeDilation(dilation)) {
       flightforge_time_dilation_ = *applied;
     } else {
-      RCLCPP_ERROR(node_->get_logger(), "Failed to set the FlightForge time dilation to %.3f", desired_rtf);
+      RCLCPP_ERROR(node_->get_logger(), "Failed to set the FlightForge time dilation to %.3f", dilation);
     }
   }
 
@@ -1240,9 +1249,8 @@ void FlightforgeSimulator::timerTimeSync() {
 
   std::scoped_lock lock(mutex_ue_world_offset_);
 
-  // round-trip jitter would otherwise step stamps back
-  ue_world_offset_       = ue_world_offset_valid_ ? 0.9 * ue_world_offset_ + 0.1 * (ros_at_sample - time->sim_time) : ros_at_sample - time->sim_time;
-  ue_world_offset_valid_ = true;
+  // follows the two clocks' rate difference too, so stamps never step back (ClockMap)
+  ue_clock_.sample(ros_at_sample, time->sim_time);
 }
 
 //}
@@ -1825,7 +1833,11 @@ void FlightforgeSimulator::groundWorker(void) {
 
 rclcpp::Time FlightforgeSimulator::ueWorldTimeToSimtime(const double ue_world_time) {
 
-  const double sim_time = ue_world_time + mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_);
+  double sim_time;
+  {
+    std::scoped_lock lock(mutex_ue_world_offset_);
+    sim_time = ue_clock_.toRos(ue_world_time);
+  }
 
   return rclcpp::Time(int64_t(std::max(0.0, sim_time) * 1e9), clock_->get_clock_type());
 }
@@ -2469,7 +2481,7 @@ void FlightforgeSimulator::onShutdown(void) {
 
 /* mainTimerPeriod() //{ */
 
-// lockstep polls faster and paces itself on next_tick_wall_, as a Step already spends the wall time
+// lockstep polls faster and paces itself (LockstepPacer), as a Step already spends the wall time
 double FlightforgeSimulator::mainTimerPeriod(double rtf) const {
   return 1.0 / (_clock_rate_ * rtf * (lockstep_ ? 4.0 : 1.0));
 }
@@ -2479,6 +2491,8 @@ double FlightforgeSimulator::mainTimerPeriod(double rtf) const {
 /* stepSimulator() //{ */
 
 void FlightforgeSimulator::stepSimulator(const rclcpp::Time& sim_time) {
+
+  const double started = wall_clock_->now().seconds();
 
   updateUnrealPoses(false);
 
@@ -2499,8 +2513,7 @@ void FlightforgeSimulator::stepSimulator(const rclcpp::Time& sim_time) {
 
   {
     std::scoped_lock lock(mutex_ue_world_offset_);
-    ue_world_offset_       = sim_time.seconds() - step->sim_time;
-    ue_world_offset_valid_ = true;
+    ue_clock_.set(sim_time.seconds(), step->sim_time);
   }
 
   dispatchDueSensors(sim_time.seconds());
@@ -2509,6 +2522,8 @@ void FlightforgeSimulator::stepSimulator(const rclcpp::Time& sim_time) {
   if (!fetches_.wait(15.0)) {
     RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 1000, "sensor fetches did not return within 15 s of a lockstep step");
   }
+
+  lockstep_pacer_.stepped(wall_clock_->now().seconds() - started);
 }
 
 //}
@@ -2567,7 +2582,7 @@ void FlightforgeSimulator::fetchCamera(size_t uav, size_t i) {
     return;
   }
 
-  if (stamp <= s.last_stamp || (!lockstep_ && !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_))) {
+  if (stamp <= s.last_stamp || (!lockstep_ && !ueClockValid())) {
     if (lockstep_) {
       RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 1000, "%s: %s returned no new frame", uav_names[uav].c_str(), s.name.c_str());
     }
@@ -2642,7 +2657,7 @@ void FlightforgeSimulator::fetchFisheye(size_t uav, size_t i) {
     return;
   }
 
-  if (got->stamp <= s.last_stamp || (!lockstep_ && !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_))) {
+  if (got->stamp <= s.last_stamp || (!lockstep_ && !ueClockValid())) {
     if (lockstep_) {
       RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 1000, "%s: %s returned no new frame", uav_names[uav].c_str(), s.name.c_str());
     }
@@ -2695,7 +2710,7 @@ void FlightforgeSimulator::fetchStereo(size_t uav, size_t i) {
     return;
   }
 
-  if (got->stamp <= s.last_stamp || (!lockstep_ && !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_))) {
+  if (got->stamp <= s.last_stamp || (!lockstep_ && !ueClockValid())) {
     if (lockstep_) {
       RCLCPP_WARN_THROTTLE(node_->get_logger(), *wall_clock_, 1000, "%s: %s returned no new frame", uav_names[uav].c_str(), s.name.c_str());
     }
@@ -2764,7 +2779,7 @@ void FlightforgeSimulator::fetchEvent(size_t uav, size_t i) {
   }
 
   // without the first time sync the stamp would be raw UE world time
-  if (events.stamp <= s.last_stamp || !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_)) {
+  if (events.stamp <= s.last_stamp || !ueClockValid()) {
     return;
   }
 
@@ -2797,7 +2812,7 @@ void FlightforgeSimulator::fetchLidar(size_t uav, size_t i) {
   }
 
   // without the first time sync the stamp would be raw world time
-  if (scan->stamp == s.last_stamp || (!lockstep_ && !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_))) {
+  if (scan->stamp == s.last_stamp || (!lockstep_ && !ueClockValid())) {
     return;
   }
 
@@ -2851,7 +2866,7 @@ void FlightforgeSimulator::fetchRangefinder(size_t uav, size_t i) {
     return;
   }
 
-  if (!lockstep_ && !mrs_lib::get_mutexed(mutex_ue_world_offset_, ue_world_offset_valid_)) {
+  if (!lockstep_ && !ueClockValid()) {
     return;
   }
 

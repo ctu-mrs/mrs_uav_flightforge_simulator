@@ -23,6 +23,37 @@ bool lockstepClockValid(double clock_rate, double simulation_rate) {
 
 //}
 
+/* LockstepPacer //{ */
+
+bool LockstepPacer::tryTick(double wall, double clock_rate, double rtf, int ticks_per_cycle) {
+
+  const int    ticks  = std::max(1, ticks_per_cycle);
+  const double target = ticks / (clock_rate * std::max(rtf, 1e-3));  // a cycle's real-time length
+
+  if (cycle_start_) {
+    if (wall < cycle_started_ + target) {
+      return false;
+    }
+    // a cycle only a tick late keeps the grid (timer granularity would otherwise slow the clock); a later one restarts it
+    const double due = cycle_started_ + target;
+    cycle_start_     = false;
+    cycle_started_   = wall - due < target / ticks ? due : wall;
+    next_            = wall;
+  } else if (wall < next_) {
+    return false;
+  }
+
+  next_ = std::max(next_ + std::max(0.0, target - cost_) / ticks, wall);
+  return true;
+}
+
+void LockstepPacer::stepped(double cost) {
+  cost_        = 0.8 * cost_ + 0.2 * std::max(0.0, cost);
+  cycle_start_ = true;
+}
+
+//}
+
 /* dueSensors() //{ */
 
 std::vector<size_t> dueSensors(double sim_time, std::vector<ScheduledSensor>& sensors) {

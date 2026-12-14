@@ -252,6 +252,7 @@ if(BUILD_TESTING)
     test/test_ground.cpp
     test/test_rotors.cpp
     test/test_world.cpp
+    test/test_clock_map.cpp
   )
 
   target_link_libraries(test_sensors

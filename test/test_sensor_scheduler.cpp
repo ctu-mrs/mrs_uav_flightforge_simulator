@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
+#include <functional>
 #include <thread>
 
 #include <mrs_uav_flightforge_simulator/sensor_scheduler.h>
@@ -126,4 +128,71 @@ TEST(ClockGrid, NeedsAWholeNumberOfTicksPerPhysicsStep) {
   EXPECT_TRUE(lockstepClockValid(100.0, 100.0));
   EXPECT_FALSE(lockstepClockValid(250.0, 100.0));
   EXPECT_FALSE(lockstepClockValid(150.0, 100.0));
+}
+
+namespace
+{
+
+// the node's lockstep loop: a 1600 Hz timer, a tick costs one timer period, a Step every `ticks` ticks costs cost(wall);
+// returns the sim time per wall time over 1 s windows (after the first second)
+std::vector<double> paceRun(const std::function<double(double)>& cost, double rtf = 1.0, double seconds = 20.0) {
+  const double  clock = 400, timer = 1.0 / 1600;
+  const int     ticks = 12;  // 100 Hz physics, a Step every 3 steps
+  LockstepPacer pacer;
+  double        wall = 0, sim = 0;
+  int           n    = 0;
+  std::vector<std::pair<double, double>> trace;
+  while (wall < seconds) {
+    if (!pacer.tryTick(wall, clock, rtf, ticks)) {
+      wall += timer;
+      continue;
+    }
+    sim += 1.0 / clock;
+    wall += timer;
+    if (++n % ticks == 0) {
+      const double c = cost(wall);
+      wall += c;
+      pacer.stepped(c);
+    }
+    trace.emplace_back(wall, sim);
+  }
+  std::vector<double> rates;
+  size_t              j = 0;
+  for (double t = 1.0; t + 1.0 < seconds; t += 1.0) {
+    while (j < trace.size() && trace[j].first < t) j++;
+    size_t k = j;
+    while (k < trace.size() && trace[k].first < t + 1.0) k++;
+    if (k < trace.size() && j > 0) {
+      rates.push_back((trace[k].second - trace[j].second) / (trace[k].first - trace[j].first));
+    }
+  }
+  return rates;
+}
+
+}  // namespace
+
+TEST(LockstepPacer, FastStepsRunAtTheRtf) {
+  for (const double rtf : {1.0, 0.5}) {
+    for (const double r : paceRun([](double) { return 0.01; }, rtf)) {
+      EXPECT_NEAR(r, rtf, 0.03 * rtf);
+    }
+  }
+}
+
+TEST(LockstepPacer, VaryingStepsNeverRaceAhead) {
+  // Steps of 10-60 ms: the old pacing replayed its backlog at up to 1.34x
+  for (const double r : paceRun([](double w) { return 0.035 + 0.025 * std::sin(3 * w); })) {
+    EXPECT_LT(r, 1.03);
+  }
+}
+
+TEST(LockstepPacer, AStallIsNotCaughtUp) {
+  // a 0.3 s Step every 2 s, 60 ms otherwise (slower than real time): never above what 60 ms Steps alone allow
+  double steady = 0;
+  for (const double r : paceRun([](double) { return 0.06; })) {
+    steady = std::max(steady, r);
+  }
+  for (const double r : paceRun([](double w) { return 0.06 + (std::fmod(w, 2.0) < 0.07 ? 0.3 : 0.0); })) {
+    EXPECT_LE(r, 1.03 * steady);  // the windows split the cycles a little differently around a stall
+  }
 }
