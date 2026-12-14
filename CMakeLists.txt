@@ -57,6 +57,18 @@ set(DEPENDENCIES
   event_camera_codecs
 )
 
+set(LIBRARIES
+  MrsUavFlightforgeSimulator_FlightforgeConnector
+  MrsUavFlightforgeSimulator_Sensors
+  MrsUavFlightforgeSimulator_FlightforgeSimulator
+  MrsUavFlightforgeSimulator_HwApiPlugin
+)
+
+foreach(DEP IN LISTS DEPENDENCIES)
+  find_package(${DEP} REQUIRED)
+endforeach()
+
+# after find_package: the *_TARGETS variables are empty before it
 set(TARGETS
   rclcpp::rclcpp
   rclcpp_components::component
@@ -76,22 +88,12 @@ set(TARGETS
   image_transport::image_transport
   cv_bridge::cv_bridge
   pcl_ros::pcl_ros_tf
-  pcl_conversions::pcl_conversions
+  ${pcl_conversions_TARGETS}
+  ${pcl_conversions_LIBRARIES}
   ${geometry_msgs_TARGETS}
   # Backward::Backward
   # rosidl_default_generators
 )
-
-set(LIBRARIES
-  MrsUavFlightforgeSimulator_FlightforgeConnector
-  MrsUavFlightforgeSimulator_Sensors
-  MrsUavFlightforgeSimulator_FlightforgeSimulator
-  MrsUavFlightforgeSimulator_HwApiPlugin
-)
-
-foreach(DEP IN LISTS DEPENDENCIES)
-  find_package(${DEP} REQUIRED)
-endforeach()
 
 find_package(yaml-cpp REQUIRED)
 
@@ -109,16 +111,14 @@ include_directories(
   ${mrs_lib_INCLUDE_DIRS}
   ${mrs_dynamics_simulator_INCLUDE_DIRS}
   ${mrs_uav_hw_api_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
 )
 
-# Backwards compatibility fix for ROS2 Jazzy
-if(NOT TARGET pcl_conversions::pcl_conversions AND pcl_conversions_FOUND)
-  add_library(pcl_conversions::pcl_conversions INTERFACE IMPORTED)
-  set_target_properties(pcl_conversions::pcl_conversions PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "${pcl_conversions_INCLUDE_DIRS}"
-    INTERFACE_LINK_LIBRARIES "${pcl_conversions_LIBRARIES}"
-  )
-endif()
+set(TARGET_DEPENDENCIES
+  ${TARGETS}
+  ${event_camera_msgs_TARGETS}
+  event_camera_codecs::codec
+)
 
 ## | --------------------- FlightForge connector --------------------- |
 
@@ -144,8 +144,8 @@ target_link_libraries(MrsUavFlightforgeSimulator_Sensors
   yaml-cpp
 )
 
-ament_target_dependencies(MrsUavFlightforgeSimulator_Sensors
-  ${DEPENDENCIES}
+target_link_libraries(MrsUavFlightforgeSimulator_Sensors
+  ${TARGET_DEPENDENCIES}
 )
 
 ## | ------------------------ FlightForge Simulator ----------------------- |
@@ -259,8 +259,8 @@ if(BUILD_TESTING)
     yaml-cpp
   )
 
-  ament_target_dependencies(test_sensors
-    ${DEPENDENCIES}
+  target_link_libraries(test_sensors
+    ${TARGET_DEPENDENCIES}
   )
 
   target_compile_definitions(test_sensors PRIVATE TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures")
