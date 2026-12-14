@@ -2,7 +2,7 @@ location: .gitman
 sources:
   - repo: https://github.com/ctu-mrs/mrs_flight_forge_connector.git
     name: mrs_flight_forge_connector
-    rev: 5e5d3e8dc49c974483143626913fa8467fe8f326
+    rev: dab99932a843e3fefd9fd865cba15417e8959ad0
     type: git
     params:
     sparse_paths:
@@ -15,7 +15,7 @@ sources:
 sources_locked:
   - repo: https://github.com/ctu-mrs/mrs_flight_forge_connector.git
     name: mrs_flight_forge_connector
-    rev: 5e5d3e8dc49c974483143626913fa8467fe8f326
+    rev: dab99932a843e3fefd9fd865cba15417e8959ad0
     type: git
     params:
     sparse_paths:
