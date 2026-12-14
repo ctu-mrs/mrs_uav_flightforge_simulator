@@ -38,11 +38,11 @@ TEST(Ground, HighestSurfaceSkipsMisses) {
   EXPECT_DOUBLE_EQ(highestSurface(first, 2), -3.0);
 }
 
-TEST(Ground, TouchdownIsTheModelsClamp) {
-  EXPECT_TRUE(touchedDown(0.16, 0.0, 0.0, 0.0, -1.2, 0.16));
-  EXPECT_FALSE(touchedDown(0.16, 0.0, 0.0, 0.0, 0.0, 0.16));
-  EXPECT_FALSE(touchedDown(0.20, 0.0, 0.0, -0.1, -1.2, 0.16));
-  EXPECT_FALSE(touchedDown(0.16, 0.1, 0.0, 0.0, -1.2, 0.16));
+TEST(Ground, TouchdownIsComingDownOntoTheGround) {
+  EXPECT_TRUE(touchedDown(false, true, -1.2));
+  EXPECT_FALSE(touchedDown(false, true, 0.0));
+  EXPECT_FALSE(touchedDown(true, true, -1.2));
+  EXPECT_FALSE(touchedDown(false, false, -1.2));
 }
 
 TEST(Ground, LandingIsAGentleContactWithTheGroundBelow) {

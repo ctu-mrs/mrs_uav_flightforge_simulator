@@ -1,0 +1,12 @@
+vehicle_names: [
+  "uav1",
+]
+
+uav1:
+  plugin: "mrs_dynamics_simulator_vehicles::Multirotor"
+  model: "x500"
+  spawn:
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    heading: 0.0

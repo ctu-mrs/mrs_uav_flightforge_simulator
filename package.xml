@@ -30,7 +30,9 @@
   <depend>std_msgs</depend>
   <depend>diagnostic_msgs</depend>
   <depend>std_srvs</depend>
-  <depend>mrs_multirotor_simulator</depend>
+  <depend>mrs_dynamics_simulator</depend>
+  <depend>mrs_dynamics_simulator_vehicles</depend>
+  <depend>pluginlib</depend>
   <depend>stereo_image_proc</depend>
   <depend>image_transport</depend>
   <depend>pcl_ros</depend>

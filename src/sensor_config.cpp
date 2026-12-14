@@ -172,6 +172,28 @@ EventParams loadEvent(BlockLoader& b) {
 
 //}
 
+/* loadEnvironment() //{ */
+
+LidarEnvironment loadEnvironment(BlockLoader& b) {
+
+  LidarEnvironment e;
+
+  e.weather       = b.get<bool>("environment/weather");
+  e.sun           = b.get<bool>("environment/sun");
+  e.seed          = b.get<int>("environment/seed");
+  e.visibility_m  = b.nonNegative("environment/visibility_m");
+  e.clutter_scale = b.nonNegative("environment/clutter_scale");
+  e.sun_scale     = b.nonNegative("environment/sun_scale");
+
+  if (e.seed < 0) {
+    throw std::runtime_error(b.path() + "environment/seed must not be negative, got " + std::to_string(e.seed));
+  }
+
+  return e;
+}
+
+//}
+
 /* loadLidar() //{ */
 
 LidarParams loadLidar(BlockLoader& b) {
@@ -199,6 +221,7 @@ LidarParams loadLidar(BlockLoader& b) {
   p.noise.enabled        = b.get<bool>("noise/enabled");
   p.noise.std_at_1m      = b.get<double>("noise/std_at_1m");
   p.noise.std_slope      = b.get<double>("noise/std_slope");
+  p.environment          = loadEnvironment(b);
 
   return p;
 }
@@ -235,6 +258,7 @@ DeviceParams loadDevice(BlockLoader& b) {
   p.noise.enabled   = b.get<bool>("noise/enabled");
   p.noise.std_at_1m = b.get<double>("noise/std_at_1m");
   p.noise.std_slope = b.get<double>("noise/std_slope");
+  p.environment     = loadEnvironment(b);
 
   return p;
 }

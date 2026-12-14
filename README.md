@@ -100,8 +100,9 @@ The node reaches the simulator on one TCP port, `simulator_port` (8600 by defaul
 ## Frames and units
 
 - The world frame is right-handed with z up, metres, and z = 0 on the floor under the level's spawn point. UAV spawn positions, poses and scene files use it.
-- Sensor mounts (`offset` in metres, `rotation` as roll, pitch and yaw in degrees) are relative to `<uav>/fcu`, x forward, y left, z up. Cameras look along the mount's x; their images are in the optical frame of the published TF.
+- Sensor mounts (`offset` in metres, `rotation` as roll, pitch and yaw in degrees) are relative to the vehicle's body frame (`<name>/<body_frame>`, `fcu` by default), x forward, y left, z up. Cameras look along the mount's x; their images are in the optical frame of the published TF.
 - Lidar points are in metres in the lidar's frame. `points_free` holds unit directions of the rays without a return; a Livox scan has no beam grid, so for it `points_free` stays empty.
+- Lidars see the simulator's weather and sun: returns from rain, snow, fog and dust carry class and intensity 250, solar floaters 251, both with instance 0. The `environment` block of `lidar` and `devices` turns them off (`weather`, `sun`), scales them (`clutter_scale`, `sun_scale`), fixes the `seed`, or overrides the visibility (`visibility_m`, 0 takes it from the simulator's weather).
 - The rangefinder measures along its frame's x and publishes metres, `+inf` when nothing is in range.
 - Every stamp is simulated time.
 
@@ -118,13 +119,13 @@ Cameras render at their own `rate`, which the node sends to the simulator as `ca
 
 ## Ground, landing and crashes
 
-- `ground/enabled: true` and `ground/from_simulator: true` (default): each UAV's ground is the highest surface FlightForge finds straight below the centre and the corners of its footprint (a square of half-side `arm_length`), asked for every UAV in one request on its own connection, at most once per simulation step (API 1.1). The node spawns each UAV on the surface under its spawn point and keeps the height the simulator rested it at, so it lands where its airframe touches: floors, boxes, rooftops, terrain. Where nothing is below, there is no ground.
-- `ground/from_simulator: false`: the dynamics' flat ground at `ground/z`. `ground/enabled: false`: no ground at all.
-- `individual_takeoff_platform/enabled` holds a UAV at its spawn height until its thrust passes 90 % of hover; with the ground from the simulator it only matters for a spawn in the air.
+- `ground/enabled: true` and `ground/from_simulator: true` (default): each UAV's ground is the highest surface FlightForge finds straight below the centre and the corners of its footprint (a square of half-side the vehicle's collision radius), asked for every UAV in one request on its own connection, at most once per simulation step (API 1.1). The node spawns each UAV on the surface under its spawn point and keeps the height the simulator rested it at, so it lands where its airframe touches: floors, boxes, rooftops, terrain. Where nothing is below, there is no ground.
+- `ground/from_simulator: false`: the flat ground at `environment/ground_z`. `ground/enabled: false`: no ground at all.
+- `multirotor/individual_takeoff_platform/enabled` holds a UAV at its spawn height until its thrust passes 90 % of hover; with the ground from the simulator it only matters for a spawn in the air.
 - With `collisions/enabled` and `collisions/crash`, a UAV crashes when it meets the ground faster than `collisions/max_touchdown_speed` (2 m/s by default), and on any collision the simulator reports other than touching the ground under it (no more than 5 cm above it) at most that fast.
 - A crash stops only that UAV: its motors cut, it falls under gravity onto the surface below (from an obstacle it hit, straight down beside it) and lies there on its gear. The simulation, the other UAVs and the crashed UAV's odometry keep running. The node logs the reason, latches `true` on `/flightforge_simulator/<uav>/crashed`, and puts an ERROR entry per crashed UAV on `/diagnostics` (OK for the others, 1 Hz). The HW API plugin then reports the UAV disarmed, out of offboard, in mode `CRASHED`, and refuses to arm it again, as a flight controller does after a crash.
 - From FlightForge API 1.8 a UAV's ground query leaves out only that UAV, so it can land on another robot (or on a crashed UAV); against a 1.1 to 1.7 simulator every robot is left out.
-- The ground from the simulator needs `UavSystemRos::setGroundZ()`, and the crash handling `UavSystemRos::setState()`, from `mrs_multirotor_simulator`; neither is upstream yet.
+- The dynamics come from the MRS Dynamics Simulator (`mrs_dynamics_simulator`) vehicle plugins, listed in `vehicle_names` with `<name>/plugin` and `<name>/model` (see `config/vehicles.yaml`); `<name>/mesh` picks the FlightForge mesh, the model name by default. The surface FlightForge finds becomes each vehicle's `Environment::ground_z`.
 
 ## Device presets
 

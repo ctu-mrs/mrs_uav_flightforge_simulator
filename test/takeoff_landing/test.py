@@ -23,7 +23,7 @@ def generate_test_description():
 
     uav_type = "x500"
     uav_name = "uav1"
-    platform_config = get_package_share_directory("mrs_multirotor_simulator") + "/config/mrs_uav_system/" + uav_type + ".yaml"
+    platform_config = get_package_share_directory("mrs_dynamics_simulator") + "/config/mrs_uav_system/" + uav_type + ".yaml"
 
     launch_file_path = os.path.abspath(__file__)
     launch_dir = os.path.dirname(launch_file_path)

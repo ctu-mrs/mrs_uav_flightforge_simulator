@@ -35,6 +35,9 @@ mrs_uav_flightforge_simulator:
   # Set mutual visibilitiy and collision of UAVs
   uavs_mutual_visibility: true
 
+  # spin each multirotor's propellers in FlightForge at its motors' speeds from the dynamics model
+  send_rotor_speeds: true
+
   #  0 - LOW
   #  1 - MEDIUM
   #  2 - HIGH
@@ -192,6 +195,14 @@ mrs_uav_flightforge_simulator:
           enabled: true
           std_at_1m: 0.01 # [m]
           std_slope: 0.2 # [-] multiplies std_at_1m for each meter of measured distance
+        # rain, snow, fog and dust returns (class and intensity 250) and solar floaters (251), instance 0
+        environment:
+          weather: true
+          sun: true
+          seed: 0
+          visibility_m: 0.0 # [m], 0 takes it from the simulator's weather
+          clutter_scale: 1.0 # [-]
+          sun_scale: 1.0 # [-]
 
     # measures along its frame's x, as sensor_msgs/Range does; the default looks straight down
     rangefinder:
@@ -221,90 +232,60 @@ mrs_uav_flightforge_simulator:
         enabled: true
         std_at_1m: 0.01 # [m]
         std_slope: 0.2 # [-] multiplies std_at_1m for each meter of measured distance
+      # rain, snow, fog and dust returns (class and intensity 250) and solar floaters (251), instance 0
+      environment:
+        weather: true
+        sun: true
+        seed: 0
+        visibility_m: 0.0 # [m], 0 takes it from the simulator's weather
+        clutter_scale: 1.0 # [-]
+        sun_scale: 1.0 # [-]
 
-
-# randomization of the initial conditions around the desired spawn point
-randomization:
-
-  enabled: false
-
-  bounds:
-    x: 15.0
-    y: 15.0
-    z: 15.0
-
-# * when enabled, this will place a temporary patch of ground just under the spawn location
-# * this patch will disappear after the total_thrust > 0.9*hover_thrust
-individual_takeoff_platform:
-  enabled: true
 
 ground:
   enabled: true
-  z: 0.0 # [m] the flat ground when from_simulator is false
-  # the ground under each UAV is the surface FlightForge finds below it, and the UAV rests where its airframe touches it
+  # the ground under each vehicle is the surface FlightForge finds below it, and the vehicle rests where its body touches it
   from_simulator: true
 
-iterate_without_input: true
+environment:
+  ground_z: 0.0 # [m] the flat ground when ground/from_simulator is false
 
-input_timeout: 1.0 # [s]
+vehicle_defaults:
 
-g: 9.81 # [ms^-2]
-
-subscribers:
-
-  # used for feedforward
-  tracker_cmd:
+  spawn_randomization:
     enabled: false
+    bounds:
+      x: 15.0
+      y: 15.0
+      z: 15.0
 
-  position_cmd:
-    enabled: false
+  iterate_without_input: true
 
-  velocity_hdg_cmd:
-    enabled: false
-
-  velocity_hdg_rate_cmd:
-    enabled: false
-
-  acceleration_hdg_cmd:
-    enabled: false
-
-  acceleration_hdg_rate_cmd:
-    enabled: false
-
-  attitude_cmd:
-    enabled: false
-
-  attitude_rate_cmd:
-    enabled: true
-
-  control_group_cmd:
-    enabled: false
-
-  actuators_group_cmd:
-    enabled: false
-
-imu:
-  noise:
-    enabled: false # the default shaping filter is for 250 Hz, simulation_rate is 100 Hz
-
-publishers:
-
-  odometry:
-    enabled: true
-
-  rangefinder:
-    enabled: true
+  input_timeout: 1.0 # [s]
 
   imu:
+    noise:
+      enabled: false # the default shaping filter is for 250 Hz, simulation_rate is 100 Hz
+
+multirotor:
+
+  # * when enabled, this will place a temporary patch of ground just under the spawn location
+  # * this patch will disappear after the total_thrust > 0.9*hover_thrust
+  individual_takeoff_platform:
     enabled: true
+
+  subscribers:
+    actuators_cmd: false
+    control_group_cmd: false
+    attitude_rate_cmd: true
+    attitude_cmd: false
+    acceleration_hdg_rate_cmd: false
+    acceleration_hdg_cmd: false
+    velocity_hdg_rate_cmd: false
+    velocity_hdg_cmd: false
+    position_cmd: false
+    tracker_cmd: false
 
 frames:
   world:
     name: "simulator_origin"
-    prefix_with_uav_name: false
-  fcu:
-    name: "fcu"
-    publish_tf: false
-  rangefinder:
-    name: "garmin"
-    publish_tf: true

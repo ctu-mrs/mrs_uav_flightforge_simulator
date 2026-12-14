@@ -63,6 +63,14 @@ struct LidarNoise
   double std_at_1m, std_slope;
 };
 
+struct LidarEnvironment
+{
+  bool   weather, sun;
+  int    seed;
+  double visibility_m;  // [m], 0 takes the simulator's weather
+  double clutter_scale, sun_scale;
+};
+
 struct LidarParams
 {
   double      rate;
@@ -73,8 +81,9 @@ struct LidarParams
   int         horizontal_rays, vertical_rays;
   double      horizontal_fov_left, horizontal_fov_right, vertical_fov_up, vertical_fov_down;
   double      beam_length;  // [m]
-  Mount       mount;
-  LidarNoise  noise;
+  Mount            mount;
+  LidarNoise       noise;
+  LidarEnvironment environment;
 };
 
 struct RangefinderParams
@@ -90,8 +99,9 @@ struct DeviceParams
   double      lidar_rate;   // [Hz], 0 keeps the device's own
   bool        show_mesh;
   Mount       mount;
-  bool        intensity, labels, publish_free;
-  LidarNoise  noise;
+  bool             intensity, labels, publish_free;
+  LidarNoise       noise;
+  LidarEnvironment environment;
 };
 
 struct SensorsConfig

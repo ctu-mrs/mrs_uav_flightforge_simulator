@@ -21,8 +21,8 @@ std::array<std::array<double, 3>, kFootprintPoints> footprintPoints(double x, do
 // NaN when no point of the footprint has a surface below it
 double highestSurface(const double* heights, size_t count);
 
-// the model clamped a descending UAV to ground_z this step
-bool touchedDown(double z_after, double vx_after, double vy_after, double vz_after, double vz_before, double ground_z);
+// the vehicle came down onto the ground this step
+bool touchedDown(bool on_ground_before, bool on_ground_after, double vz_before);
 
 bool isLanding(double impact_z, double surface, double speed, double max_touchdown_speed);
 

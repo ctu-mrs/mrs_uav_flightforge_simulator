@@ -69,6 +69,8 @@ void applyEventParams(const EventParams& p, flightforge::wire::EventCameraConfig
 
 void applyLidarParams(const LidarParams& p, flightforge::wire::LidarConfigT& cfg);
 
+void applyLidarEnvironment(const LidarEnvironment& e, flightforge::wire::LidarConfigT& cfg);
+
 //}
 
 /* device sensors, as the simulator built them //{ */

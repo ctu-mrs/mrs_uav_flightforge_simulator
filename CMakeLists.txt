@@ -35,9 +35,11 @@ set(DEPENDENCIES
   rclcpp_components
   Eigen3
   mrs_lib
+  pluginlib
   mrs_msgs
   mrs_uav_hw_api
-  mrs_multirotor_simulator
+  mrs_dynamics_simulator
+  mrs_dynamics_simulator_vehicles
   nav_msgs
   rosgraph_msgs
   sensor_msgs
@@ -62,7 +64,9 @@ set(TARGETS
   mrs_lib::mrs_lib
   ${mrs_msgs_TARGETS}
   mrs_uav_hw_api::mrs_uav_hw_api
-  mrs_multirotor_simulator::MrsMultirotorSimulator_Simulator
+  mrs_dynamics_simulator::MrsDynamicsSimulator_VehicleBase
+  mrs_dynamics_simulator_vehicles::MrsDynamicsSimulatorVehicles_Multirotor
+  pluginlib::pluginlib
   ${nav_msgs_TARGETS}
   ${rosgraph_msgs_TARGETS}
   ${sensor_msgs_TARGETS}
@@ -103,7 +107,7 @@ include_directories(
   include
   ${rclcpp_INCLUDE_DIRS}
   ${mrs_lib_INCLUDE_DIRS}
-  ${mrs_multirotor_simulator_INCLUDE_DIRS}
+  ${mrs_dynamics_simulator_INCLUDE_DIRS}
   ${mrs_uav_hw_api_INCLUDE_DIRS}
 )
 
@@ -131,6 +135,7 @@ add_library(MrsUavFlightforgeSimulator_Sensors SHARED
   src/sensor_conversions.cpp
   src/sensor_scheduler.cpp
   src/ground.cpp
+  src/rotors.cpp
   src/world.cpp
 )
 
@@ -245,6 +250,7 @@ if(BUILD_TESTING)
     test/test_event_conversions.cpp
     test/test_sensor_scheduler.cpp
     test/test_ground.cpp
+    test/test_rotors.cpp
     test/test_world.cpp
   )
 

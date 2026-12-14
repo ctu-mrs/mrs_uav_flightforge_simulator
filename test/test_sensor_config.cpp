@@ -62,6 +62,8 @@ TEST(SensorConfig, DefaultsFallBackPerKey) {
   EXPECT_EQ(cfg.rgb[1].width, 640);
   EXPECT_EQ(cfg.lidar.size(), 1u);
   EXPECT_TRUE(cfg.lidar[0].noise.enabled);
+  EXPECT_TRUE(cfg.lidar[0].environment.weather);
+  EXPECT_DOUBLE_EQ(cfg.devices[0].environment.sun_scale, 1.0);
   EXPECT_TRUE(cfg.depth.empty());
   EXPECT_DOUBLE_EQ(cfg.highestRate(), 30.0);
 }

@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include <map>
+#include <memory>
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -291,6 +292,17 @@ void applyLidarParams(const LidarParams& p, flightforge::wire::LidarConfigT& cfg
   cfg.backend         = p.backend == "cpu" ? flightforge::wire::LidarBackend::CPU
                         : p.backend == "gpu" ? flightforge::wire::LidarBackend::GPU
                                               : flightforge::wire::LidarBackend::AUTO;
+  applyLidarEnvironment(p.environment, cfg);
+}
+
+void applyLidarEnvironment(const LidarEnvironment& e, flightforge::wire::LidarConfigT& cfg) {
+  cfg.environment                = std::make_unique<flightforge::wire::LidarEnvironmentT>();
+  cfg.environment->weather       = e.weather;
+  cfg.environment->sun           = e.sun;
+  cfg.environment->seed          = uint32_t(e.seed);
+  cfg.environment->visibility_m  = e.visibility_m;
+  cfg.environment->clutter_scale = e.clutter_scale;
+  cfg.environment->sun_scale     = e.sun_scale;
 }
 
 //}
@@ -375,6 +387,7 @@ LidarParams toLidarParams(const flightforge::wire::LidarConfigT& cfg, const Devi
   p.beam_length          = cfg.range_m;
   p.mount                = toMount(cfg.mount.get());
   p.noise                = device.noise;
+  p.environment          = device.environment;
 
   return p;
 }

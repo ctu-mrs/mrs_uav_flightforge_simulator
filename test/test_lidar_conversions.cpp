@@ -151,6 +151,21 @@ TEST(Lidar, IntensityIsTheMaterialClass) {
   EXPECT_FLOAT_EQ(field<float>(c->points, "intensity", 0), 5.0f);
 }
 
+TEST(Lidar, WeatherAndSunReturnsPassThrough) {
+  auto s        = scan({{1, 0, 0}, {0, 1, 0}});
+  s.intensity   = {250, 251};
+  s.class_id    = {250, 251};
+  s.instance_id = {0, 0};
+  auto c        = toLidarClouds(s, params(true, true), {}, rng);
+  ASSERT_TRUE(c);
+  ASSERT_EQ(c->points.width, 2u);
+  EXPECT_FLOAT_EQ(field<float>(c->points, "intensity", 0), 250.0f);
+  EXPECT_FLOAT_EQ(field<float>(c->points, "intensity", 1), 251.0f);
+  EXPECT_EQ(field<uint16_t>(c->points, "class_id", 0), 250);
+  EXPECT_EQ(field<uint16_t>(c->points, "class_id", 1), 251);
+  EXPECT_EQ(field<uint32_t>(c->points, "instance_id", 1), 0u);
+}
+
 TEST(Lidar, ShortChannelIsRejected) {
   auto s        = scan({{1, 0, 0}, {0, 1, 0}});
   s.class_id    = {1};
@@ -185,4 +200,22 @@ TEST(Lidar, BackendRoundTrips) {
     applyLidarParams(p, cfg);
     EXPECT_EQ(toLidarParams(cfg, DeviceParams{}).backend, name);
   }
+}
+
+TEST(Lidar, EnvironmentReachesTheConfig) {
+  LidarParams p = params(false, false);
+  p.environment = {false, true, 7, 150.0, 0.5, 2.0};
+  flightforge::wire::LidarConfigT cfg;
+  applyLidarParams(p, cfg);
+  ASSERT_TRUE(cfg.environment);
+  EXPECT_FALSE(cfg.environment->weather);
+  EXPECT_TRUE(cfg.environment->sun);
+  EXPECT_EQ(cfg.environment->seed, 7u);
+  EXPECT_DOUBLE_EQ(cfg.environment->visibility_m, 150.0);
+  EXPECT_DOUBLE_EQ(cfg.environment->clutter_scale, 0.5);
+  EXPECT_DOUBLE_EQ(cfg.environment->sun_scale, 2.0);
+
+  DeviceParams device{};
+  device.environment = p.environment;
+  EXPECT_EQ(toLidarParams(cfg, device).environment.seed, 7);
 }

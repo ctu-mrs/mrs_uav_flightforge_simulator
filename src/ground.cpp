@@ -46,8 +46,8 @@ double highestSurface(const double* heights, const size_t count) {
 
 /* touchedDown() //{ */
 
-bool touchedDown(const double z_after, const double vx_after, const double vy_after, const double vz_after, const double vz_before, const double ground_z) {
-  return vz_before < 0.0 && z_after == ground_z && vx_after == 0.0 && vy_after == 0.0 && vz_after == 0.0;
+bool touchedDown(const bool on_ground_before, const bool on_ground_after, const double vz_before) {
+  return !on_ground_before && on_ground_after && vz_before < 0.0;
 }
 
 //}
