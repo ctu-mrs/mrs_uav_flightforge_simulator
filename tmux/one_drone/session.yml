@@ -57,4 +57,4 @@ windows:
   - layout:
       layout: tiled
       panes:
-        - sleep 5; ~/.i3/layout_manager.sh ./layout.json
+        - applyI3Layout ./layout.json 'RViz$' 'rqt$'
